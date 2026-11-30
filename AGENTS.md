@@ -116,7 +116,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Update `README.md` when changing runtime behavior, environment variables, or deployment steps.
 - Keep examples aligned with Streamable HTTP at `http://127.0.0.1:8000/mcp` unless the default changes.
 
-<!-- gorani-common:start v41 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
+<!-- gorani-common:start v42 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
 ## 공통 작업 규칙 (gorani-inc)
 
 이 절은 gorani-inc 의 모든 저장소에 같은 내용으로 들어 있습니다. 이 절 밖에 적힌 이 저장소만의 규칙이 있으면, 놓인 위치와 관계없이 그쪽이 우선합니다. 아래 4번의 머지 조건과 6번의 정리 조건은 저장소 규칙이 허용하더라도 함께 지킵니다.
@@ -171,10 +171,32 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      필수 CI가 없는 저장소에서는 그 저장소의 검증 명령을 직접 실행한 결과로 봅니다(신뢰할 수 없는 포크의 코드는
      실행하지 않고 사용자에게 묻습니다). 필수가 아니어도 변경과 관련된 검사는
      끝날 때까지 기다리고, 이 변경 때문에 실패했으면 먼저 고칩니다.
+   - **소스 브랜치 확인**: 장기 브랜치(develop, release 등)나 포크 브랜치를 소스로 하는 PR은
+     머지하면 소스 저장소(포크면 포크)의 자동 삭제가 그 브랜치를 지울 수 있습니다.
+     리뷰나 검사를 기다리기 전에 GraphQL로 `isInMergeQueue`를 조회해 `true`이면 먼저
+     `dequeuePullRequest`로 빼고, 그다음 자동 머지를 끕니다(스택 자동 머지까지
+     `disablePullRequestAutoMerge`에 `includeStack: true`). 다시 조회해
+     `autoMergeRequest(includeStack: true)`가
+     `null`이 아니거나 `isInMergeQueue`가 `true`이거나 조회하지 못했으면 바로 사용자에게 알리고,
+     사용자가 자동 머지를 끄거나 머지를 승인할 때까지 머지하지 않습니다.
+     머지 직전에 이 두 값과 소스 저장소의 `delete_branch_on_merge`를 다시 조회합니다.
+     `autoMergeRequest(includeStack: true)`가 `null`, `isInMergeQueue`가 `false`,
+     `delete_branch_on_merge`가 `false`(값이 없으면 확인하지 못한 것)일 때만,
+     `gh pr merge` 대신 검토한 커밋을 지정한 동기 머지 API로 머지합니다
+     (`gh api -X PUT repos/<소유자>/<저장소>/pulls/<번호>/merge`에 `-f sha=<SHA>`와
+     저장소가 허용하는 `merge_method`(기본 `merge`). 대기열에 등록하거나 자동 머지를 예약하지 않습니다).
+     그 밖이거나, 확인하지 못했거나, 이 호출이 거부되면 거부 메시지를 전하고
+     사용자에게 묻고 승인할 때만 머지합니다(이 절이 묻도록 정한 경우).
+     조회와 머지 사이에 설정이 바뀔 수 있으므로, 머지 뒤 6번 조회에서 그 브랜치가 지워졌으면
+     사용자에게 알립니다. 소스 저장소가 이 저장소이면 머지한 head SHA로 다시 만듭니다
+     (`git/refs`에 `refs/heads/<브랜치>`. 포크는 소유자가 지웠을 수 있으므로 다시 만들지 않습니다).
+     머지 전에 그 브랜치를 대상·소스로 하는 열린 PR 목록을 남겨 두고, 다시 만든 뒤 대상 브랜치가
+     바뀌었거나 닫힌 PR은 자동 머지를 끄고 사용자에게 알립니다.
    - 진행 중인 리뷰는 기다립니다. 최신 push와 PR 생성(초안이었으면 Ready 전환) 중 늦은 때부터 1시간이
      지나도 오지 않았거나, 실패했거나 일부뿐이면 최신 변경을 직접 검토해 판단합니다.
    - 머지 직전에 새 지적이 없는지 다시 보고, 검토한 커밋으로 고정합니다
-     (`gh pr merge <번호> --merge --match-head-commit <SHA>`, 저장소가 다른 방식만 허용하면 그 방식).
+     (`gh pr merge <번호> --merge --match-head-commit <SHA>`, 저장소가 다른 방식만 허용하면 그 방식.
+     소스 브랜치 확인 대상은 위의 동기 머지 API).
    - 위 조건을 채웠으면 **사용자 확인을 기다리지 않고 머지합니다.** 머지가 운영 배포나 앱 릴리스로
      이어져도 같습니다. 병합 대기열이나 새 댓글을 막는 장치가 없다는 이유로 보류하지 않습니다.
      이 절이나 이 저장소만의 규칙이 사용자에게 묻도록 따로 정한 경우에만 묻습니다.
@@ -202,12 +224,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 6. 머지한 뒤에는 **로컬 브랜치와 워크트리를 정리하고** 결과를 보고합니다.
    - 대상은 이번에 머지한 작업 브랜치와 이 작업을 위해 만든 워크트리입니다. 기본·장기 브랜치(develop, release 등),
      포크 브랜치, 열린 PR이 대상이나 소스로 쓰는 브랜치, 다른 세션이 쓰는 것은 남깁니다.
-     장기 브랜치를 소스로 머지하면 자동 삭제가 그 브랜치를 지웁니다. 그런 PR은 먼저 자동 머지를
-     끄고 병합 대기열에서도 뺀 뒤, 그 브랜치의 삭제가 막혀 있는지 봅니다(그 브랜치와 머지하는
-     계정에 적용되는, 즉 우회 대상이 아닌 규칙 세트의 `deletion` 규칙, 또는 브랜치 보호의
-     `allow_deletions` 꺼짐).
-     막혀 있음을 확인하지 못하면 사용자에게 묻고, 사용자가 머지를 승인할 때만 머지합니다
-     (4번의 묻는 경우).
+     장기·포크 브랜치를 소스로 하는 PR은 머지 전에 4번의 소스 브랜치 확인을 거칩니다.
    - 워크트리는 머지한 head에 없는 커밋(detached HEAD 포함), 커밋하지 않은 변경, 남겨야 할 무시된 파일
      (`.env` 등, 무시된 폴더 안까지)이 없을 때만 `git worktree remove <경로>`로 지웁니다.
    - 로컬 브랜치는 이 작업을 위해 만든 것만 정리합니다. 브랜치가 머지한 head의 조상일 때만
@@ -216,10 +233,11 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      체크아웃·재배치·이분 탐색 중인 브랜치는 Git이 거부합니다.
    - 원격 브랜치는 직접 지우지 않습니다. 저장소의 '머지 뒤 브랜치 자동 삭제'에 맡깁니다
      (2026-11-29 결정). 자동 삭제는 머지 직후 끝나지 않을 수 있고 켜져 있어도 남을 수 있으므로,
-     머지하고 1분쯤 지난 뒤 `git ls-remote --exit-code <원격> refs/heads/<브랜치>`로
-     조회합니다. 종료 코드 2면 지워졌습니다.
+     머지하고 1분쯤 지난 뒤 소스 저장소(포크면 포크)의 원격을
+     `git ls-remote --exit-code <원격> refs/heads/<브랜치>`로 조회합니다. 종료 코드 2면 지워졌습니다.
      0이면 출력의 두 번째 열이 전체 참조 이름과 정확히 같은 줄이 있을 때만 남았다고 보고합니다.
-     접미사만 같은 줄은 제외합니다. 그 밖의 종료 코드는 확인 실패입니다.
+     접미사만 같은 줄은 제외하고, 정확히 같은 줄이 없으면 지워졌다고 봅니다.
+     그 밖의 종료 코드는 확인 실패입니다.
    - 강제 옵션(`--force`, `-D`)을 쓰지 않고, 저장소 전체를 훑는 정리(`git worktree prune` 등)도
      하지 않습니다. 확인하지 못했거나 거부되면 남기고 알립니다.
    - 그 머지로 시작된 배포·릴리스 실행의 결과와, 후속으로 넘긴 제안·기존 문제와 2번에 따라
