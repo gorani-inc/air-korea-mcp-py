@@ -116,7 +116,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Update `README.md` when changing runtime behavior, environment variables, or deployment steps.
 - Keep examples aligned with Streamable HTTP at `http://127.0.0.1:8000/mcp` unless the default changes.
 
-<!-- gorani-common:start v42 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
+<!-- gorani-common:start v43 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
 ## 공통 작업 규칙 (gorani-inc)
 
 이 절은 gorani-inc 의 모든 저장소에 같은 내용으로 들어 있습니다. 이 절 밖에 적힌 이 저장소만의 규칙이 있으면, 놓인 위치와 관계없이 그쪽이 우선합니다. 아래 4번의 머지 조건과 6번의 정리 조건은 저장소 규칙이 허용하더라도 함께 지킵니다.
@@ -171,27 +171,36 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      필수 CI가 없는 저장소에서는 그 저장소의 검증 명령을 직접 실행한 결과로 봅니다(신뢰할 수 없는 포크의 코드는
      실행하지 않고 사용자에게 묻습니다). 필수가 아니어도 변경과 관련된 검사는
      끝날 때까지 기다리고, 이 변경 때문에 실패했으면 먼저 고칩니다.
+   - **GitHub 스택**: 머지 직전에 GraphQL로 `stack`을 조회해 `null`이 아니면(스택에 속한 PR)
+     직접 머지하지 않습니다. 함께 머지될 PR과 각 소스 브랜치를 사용자에게 알리고, 머지는 사용자가 합니다.
    - **소스 브랜치 확인**: 장기 브랜치(develop, release 등)나 포크 브랜치를 소스로 하는 PR은
      머지하면 소스 저장소(포크면 포크)의 자동 삭제가 그 브랜치를 지울 수 있습니다.
-     리뷰나 검사를 기다리기 전에 GraphQL로 `isInMergeQueue`를 조회해 `true`이면 먼저
-     `dequeuePullRequest`로 빼고, 그다음 자동 머지를 끕니다(스택 자동 머지까지
-     `disablePullRequestAutoMerge`에 `includeStack: true`). 다시 조회해
-     `autoMergeRequest(includeStack: true)`가
-     `null`이 아니거나 `isInMergeQueue`가 `true`이거나 조회하지 못했으면 바로 사용자에게 알리고,
-     사용자가 자동 머지를 끄거나 머지를 승인할 때까지 머지하지 않습니다.
-     머지 직전에 이 두 값과 소스 저장소의 `delete_branch_on_merge`를 다시 조회합니다.
-     `autoMergeRequest(includeStack: true)`가 `null`, `isInMergeQueue`가 `false`,
+     리뷰나 검사를 기다리기 전에 그 브랜치를 대상·소스로 하는 열린 PR의 번호와 대상 브랜치를
+     남겨 둡니다. 그다음 GraphQL로 `isInMergeQueue`를 조회해 `true`이면
+     `dequeuePullRequest`로 빼고, `disablePullRequestAutoMerge`로 자동 머지를 끕니다
+     (`includeStack`을 `false`로 한 번, `true`로 한 번). 다시 조회해 `autoMergeRequest`와
+     `autoMergeRequest(includeStack: true)`(한 쿼리에서는 `own:`·`stacked:`처럼 별칭을 붙입니다)
+     중 하나라도 `null`이 아니거나 `isInMergeQueue`가 `true`이거나 조회하지 못했으면
+     바로 사용자에게 알리고, 사용자가 자동 머지를 끄거나 머지를 승인할 때까지 머지하지 않습니다.
+     머지 직전에 이 세 값과 소스 저장소의 `delete_branch_on_merge`를 다시 조회합니다.
+     두 `autoMergeRequest`가 `null`, `isInMergeQueue`가 `false`,
      `delete_branch_on_merge`가 `false`(값이 없으면 확인하지 못한 것)일 때만,
      `gh pr merge` 대신 검토한 커밋을 지정한 동기 머지 API로 머지합니다
      (`gh api -X PUT repos/<소유자>/<저장소>/pulls/<번호>/merge`에 `-f sha=<SHA>`와
      저장소가 허용하는 `merge_method`(기본 `merge`). 대기열에 등록하거나 자동 머지를 예약하지 않습니다).
      그 밖이거나, 확인하지 못했거나, 이 호출이 거부되면 거부 메시지를 전하고
      사용자에게 묻고 승인할 때만 머지합니다(이 절이 묻도록 정한 경우).
+     물을 때는 남겨 둔 PR과 각 PR의 자동 머지 상태를 알립니다.
+     대기열 제거·자동 머지 해제·머지 호출이 실패하거나 응답이 분명하지 않으면 `mergedAt`을
+     다시 조회하고, 이미 머지됐으면 머지 뒤 확인으로 넘어갑니다. PR 목록을 남기기 전에
+     머지된 것을 알았으면 다른 PR에 미친 영향은 확인하지 못했다고 알립니다.
      조회와 머지 사이에 설정이 바뀔 수 있으므로, 머지 뒤 6번 조회에서 그 브랜치가 지워졌으면
      사용자에게 알립니다. 소스 저장소가 이 저장소이면 머지한 head SHA로 다시 만듭니다
      (`git/refs`에 `refs/heads/<브랜치>`. 포크는 소유자가 지웠을 수 있으므로 다시 만들지 않습니다).
-     머지 전에 그 브랜치를 대상·소스로 하는 열린 PR 목록을 남겨 두고, 다시 만든 뒤 대상 브랜치가
-     바뀌었거나 닫힌 PR은 자동 머지를 끄고 사용자에게 알립니다.
+     6번 조회가 확인 실패이면 브랜치 이름과 머지한 head SHA를 알립니다.
+     지워졌거나 확인 실패이면 다시 만들었는지와 관계없이 남겨 둔 PR을 번호로 다시 조회해,
+     대상 브랜치가 바뀌었거나 닫힌 PR은 자동 머지를 끄고 다시 만든 결과(실패면 응답, 포크면 다시 만들지 않았음)와 함께
+     사용자에게 알립니다.
    - 진행 중인 리뷰는 기다립니다. 최신 push와 PR 생성(초안이었으면 Ready 전환) 중 늦은 때부터 1시간이
      지나도 오지 않았거나, 실패했거나 일부뿐이면 최신 변경을 직접 검토해 판단합니다.
    - 머지 직전에 새 지적이 없는지 다시 보고, 검토한 커밋으로 고정합니다
