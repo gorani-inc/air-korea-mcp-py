@@ -116,7 +116,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Update `README.md` when changing runtime behavior, environment variables, or deployment steps.
 - Keep examples aligned with Streamable HTTP at `http://127.0.0.1:8000/mcp` unless the default changes.
 
-<!-- gorani-common:start v44 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
+<!-- gorani-common:start v45 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
 ## 공통 작업 규칙 (gorani-inc)
 
 이 절은 gorani-inc 의 모든 저장소에 같은 내용으로 들어 있습니다. 이 절 밖에 적힌 이 저장소만의 규칙이 있으면, 놓인 위치와 관계없이 그쪽이 우선합니다. 아래 4번의 머지 조건과 6번의 정리 조건은 저장소 규칙이 허용하더라도 함께 지킵니다.
@@ -171,25 +171,30 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      필수 CI가 없는 저장소에서는 그 저장소의 검증 명령을 직접 실행한 결과로 봅니다(신뢰할 수 없는 포크의 코드는
      실행하지 않고 사용자에게 묻습니다). 필수가 아니어도 변경과 관련된 검사는
      끝날 때까지 기다리고, 이 변경 때문에 실패했으면 먼저 고칩니다.
-   - **GitHub 스택**: PR의 대기열·자동 머지를 바꾸거나 머지하기 전에 GraphQL로 `stack`을
-     조회합니다. `null`이 아니거나(스택에 속한 PR) 조회하지 못했으면 대기열·자동 머지를 직접
+   - **GitHub 스택**: PR의 대기열·자동 머지를 바꾸거나 머지하기 전에, 그리고 머지 호출 직전에
+     다시 GraphQL로 `stack`을 조회합니다. `null`이 아니거나(스택에 속한 PR) 조회하지 못했으면 대기열·자동 머지를 직접
      바꾸지 않고 머지하지 않으며, 5번 절차도 적용하지 않습니다. 함께 머지될 PR마다 저장소·번호,
      소스 브랜치, 최신 head SHA, 필수 CI 결과(스택 대상 `stack.baseRefName`의 규칙 기준, 위와 같이
      실제 실행된 것만), 남은 고칠 지적, 자동 머지 상태, 소스 저장소의
      `delete_branch_on_merge`를 사용자에게 알립니다. 대기열에 있으면 함께 빠질 위쪽 PR과 각 대기
      상태를, `autoMergeRequest(includeStack: true)`가 있으면 그 `pullRequest`와 해제 때 함께
-     취소될 PR의 번호·자동 머지 상태도 알립니다. 대기열·자동 머지 조작과 머지는 사용자가 합니다.
+     취소될 PR의 번호·자동 머지 상태도 알립니다. 함께 머지될 PR의 소스 브랜치를 대상으로 하는
+     스택 밖의 열린 PR이 있으면 그 저장소·번호, 대상 브랜치, 자동 머지 상태도 알립니다.
+     대기열·자동 머지 조작과 머지는 사용자가 합니다.
    - **소스 브랜치 확인**: 장기 브랜치(develop, release 등)나 포크 브랜치를 소스로 하는 PR은
      머지하면 소스 저장소(포크면 포크)의 자동 삭제가 그 브랜치를 지울 수 있습니다(스택이면 위 항목).
      리뷰나 검사를 기다리기 전에 그 브랜치를 대상·소스로 하는 열린 PR의 저장소·번호와 대상 브랜치를
      남겨 둡니다. 그다음 GraphQL로 `isInMergeQueue`를 조회해 `true`이면
-     `dequeuePullRequest`로 빼고, `disablePullRequestAutoMerge`로 자동 머지를 끕니다
-     (`includeStack`을 `false`로 한 번, `true`로 한 번). 다시 조회해 `autoMergeRequest`와
+     `dequeuePullRequest`로 빼고, `disablePullRequestAutoMerge`(`includeStack: false`)로
+     이 PR의 자동 머지를 끕니다. 다시 조회해 `stack`이 `null`이 아니면 위 항목을 따르고,
+     `autoMergeRequest`와
      `autoMergeRequest(includeStack: true)`(한 쿼리에서는 `own:`·`stacked:`처럼 별칭을 붙입니다)
      중 하나라도 `null`이 아니거나 `isInMergeQueue`가 `true`이거나 조회하지 못했으면
      바로 사용자에게 알리고, 사용자가 자동 머지를 끄거나 머지를 승인할 때까지 머지하지 않습니다.
-     머지 직전에 이 세 값과 소스 저장소의 `delete_branch_on_merge`를 다시 조회하고,
-     관련 열린 PR도 다시 조회해 새로 생긴 PR을 목록에 더합니다.
+     머지 직전에 이 세 값과 `stack`, 소스 저장소의 `delete_branch_on_merge`를 다시 조회하고,
+     남겨 둔 PR을 저장소·번호로 다시 조회해 대상 브랜치를 갱신하고 새로 생긴 관련 PR을 더합니다.
+     머지 뒤 확인에는 머지 전에 마지막으로 갱신한 목록을 쓰고(직전 갱신 전에 머지됐으면 처음 남긴
+     목록), 머지 뒤 조회로 목록을 바꾸지 않습니다. 알릴 때 그 목록을 언제 조회했는지도 밝힙니다.
      두 `autoMergeRequest`가 `null`, `isInMergeQueue`가 `false`,
      `delete_branch_on_merge`가 `false`(값이 없으면 확인하지 못한 것)일 때만,
      `gh pr merge` 대신 검토한 커밋을 지정한 동기 머지 API로 머지합니다
@@ -206,8 +211,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      (`git/refs`에 `refs/heads/<브랜치>`. 포크는 소유자가 지웠을 수 있으므로 다시 만들지 않습니다).
      6번 조회가 확인 실패이면 브랜치 이름과 머지한 head SHA를 알립니다.
      지워졌거나 확인 실패이면 다시 만들었는지와 관계없이 남겨 둔 PR을 저장소·번호로 다시 조회해,
-     대상 브랜치가 바뀌었거나 닫힌 PR은 자동 머지를 끄고 다시 만든 결과(실패면 응답, 포크면 다시 만들지 않았음)와 함께
-     사용자에게 알립니다.
+     대상 브랜치가 바뀌었거나 닫힌 PR은 다시 만든 결과(실패면 응답, 포크면 다시 만들지 않았음)와 함께
+     사용자에게 알립니다. 그 PR의 자동 머지는 `stack`이 `null`로 확인된 경우에만 직접 끕니다.
    - 진행 중인 리뷰는 기다립니다. 최신 push와 PR 생성(초안이었으면 Ready 전환) 중 늦은 때부터 1시간이
      지나도 오지 않았거나, 실패했거나 일부뿐이면 최신 변경을 직접 검토해 판단합니다.
    - 머지 직전에 새 지적이 없는지 다시 보고, 검토한 커밋으로 고정합니다
@@ -217,15 +222,28 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      이어져도 같습니다. 병합 대기열이나 새 댓글을 막는 장치가 없다는 이유로 보류하지 않습니다.
      이 절이나 이 저장소만의 규칙이 사용자에게 묻도록 따로 정한 경우에만 묻습니다.
    - **수정했으면 push하고 머지하지 않은 채** 새 커밋의 리뷰를 기다렸다가 1번부터 다시 봅니다.
-     고칠 것이 있다고 판단하면 즉시 자동 머지를 끄고(`gh pr merge <번호> --disable-auto`),
-     병합 대기열에 올라 있으면 대기열에서도 뺍니다. 스택이거나 `stack`을 조회하지 못했으면
-     직접 끄거나 빼지 않고, 사용자에게 바로 알려 스택의 자동 머지와 대기열을 정리하게 합니다.
+     고칠 것이 있다고 판단하면 즉시, 병합 대기열에 올라 있으면 먼저 대기열에서 빼고
+     (`dequeuePullRequest`) 자동 머지를 끕니다(`gh pr merge <번호> --disable-auto`).
+     스택이거나 `stack`을 조회하지 못했으면 직접 끄거나 빼지 않고, 사용자에게 바로 알려
+     스택 전체의 자동 머지와 대기열을 정리하게 합니다. 사용자가 이미 머지를 요청했으면
+     그 결과(머지 또는 실패)를 확인받습니다.
      그 뒤 이 PR의 `autoMergeRequest`와 `autoMergeRequest(includeStack: true)`가 `null`이고
      `isInMergeQueue`가 `false`이며 `state`가 `OPEN`인 것을 확인한 다음에 수정을 push합니다.
      그사이 머지됐으면 push하지 않고 머지된 커밋과 남은 수정을 사용자에게 알립니다.
-5. stacked PR(B의 base가 A의 브랜치이고 GitHub 스택이 아닌 경우)은 A를 머지하기 **전에** B의 자동 머지를 끄고
+     스택 아래쪽 PR에 push했으면 위쪽 PR을 사용자에게 알리고, 스택이 재배치된 뒤 각 PR의 최신 head로
+     다시 판단합니다.
+5. B의 base가 A의 브랜치이면 A를 머지하기 전에 B의 `stack`을 조회합니다. B가 GitHub 스택에 속하거나
+   조회하지 못했으면 A도 머지하지 않고 4번 「GitHub 스택」처럼 사용자에게 넘깁니다. 이때 A의 대기열·자동
+   머지는 A의 `stack`이 `null`로 확인된 경우 4번 「소스 브랜치 확인」의 해제·재조회 절차로 정리하고,
+   정리하지 못했거나 이미 머지가 진행 중이거나 끝났으면 그 상태와 남은 조치를 바로 알립니다.
+   스택이 아닌 stacked PR은 A를 머지하기 **전에** B의 자동 머지를 끄고
    B의 PR에 선행 PR 번호와 B가 이어받은 A의 마지막 커밋 SHA를 댓글로 남긴 뒤
-   B의 base를 A의 대상 브랜치로 바꿉니다.
+   B의 base를 A의 대상 브랜치로 바꿉니다. B의 base를 바꾸기 직전과 B에 push하기 직전에도
+   `stack`을 다시 조회해 같은 기준으로 처리합니다. 또 4번 수정 항목처럼 B를 대기열에서 빼고 자동 머지를
+   끈 뒤, B의 두 `autoMergeRequest`가 `null`, `isInMergeQueue`가 `false`,
+   `state`가 `OPEN`인 것을 확인하고 진행합니다. B의 `baseRefName`도 확인해, base를 바꾸기 직전에는
+   A의 소스 브랜치, push 직전에는 B를 옮기거나 합칠 때 쓴 새 base와 같아야 합니다.
+   아니면 진행하지 않고 사용자에게 알리며, 대상이 바뀌었으면 현재 대상부터 다시 판단합니다.
    A의 브랜치가 먼저 지워지면 B가 닫힐 수 있습니다. 그때부터 **A가 머지되고 B를 다시 판단할 때까지 B를 머지하지
    않습니다.**
    - A가 머지된 뒤 새 base와 B를 원격에서 다시 가져와 원격 추적 참조(`origin/…`)로 판정합니다.
