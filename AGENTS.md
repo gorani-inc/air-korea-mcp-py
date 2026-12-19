@@ -116,7 +116,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Update `README.md` when changing runtime behavior, environment variables, or deployment steps.
 - Keep examples aligned with Streamable HTTP at `http://127.0.0.1:8000/mcp` unless the default changes.
 
-<!-- gorani-common:start v60 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
+<!-- gorani-common:start v61 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
 ## 공통 작업 규칙 (gorani-inc)
 
 이 절은 gorani-inc 의 모든 저장소에 같은 내용으로 들어 있습니다. 이 절 밖에 적힌 이 저장소만의 규칙이 있으면, 놓인 위치와 관계없이 그쪽이 우선합니다. 아래 4번의 머지 조건과 6번의 정리 조건은 저장소 규칙이 허용하더라도 함께 지킵니다.
@@ -225,8 +225,12 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
      대기열 등록으로 끝났으면 스택 밖에서 다시 대기열을 해제합니다. 접수 여부나 결과가 불분명하면
      요청 주체에게 확인할 때까지 보류합니다. 두 자동 머지 상태가 비어 있고 대기열 밖이며 여전히
      OPEN인지 재조회합니다. 그사이 머지됐거나 실패했으면 그 결과를 알립니다.
-   - 진행 중인 리뷰는 기다립니다. 최신 push와 PR 생성(초안이었으면 Ready 전환) 중 늦은 때부터 1시간이
-     지나도 오지 않았거나, 실패했거나 일부뿐이면 최신 변경을 직접 검토해 판단합니다.
+   - **Codex와 Claude 중 하나만 승인해도 됩니다**(2026-12-19 결정). 둘 중 한 봇의 최신 head에 대한
+     마지막 판정이 승인(`APPROVED`)이면 나머지 봇의 리뷰를 기다리지 않습니다. 사람의 리뷰는 요구하지도
+     기다리지도 않습니다. 이미 올라온 지적은 누가 남겼든 1~3번대로 처리하고, 위의 다른 머지 조건은
+     그대로 지킵니다.
+   - 둘 다 승인하지 않았으면 진행 중인 리뷰를 기다립니다. 최신 push와 PR 생성(초안이었으면 Ready 전환) 중
+     늦은 때부터 1시간이 지나도 오지 않았거나, 실패했거나 일부뿐이면 최신 변경을 직접 검토해 판단합니다.
    - 복구 후보·인계·정리·머지 시도와 요청 UUID·최종 결과를 담은 댓글은 GitHub API로 대상 저장소의
      쓰기 이상 권한이 확인된 작성자 또는 기본 브랜치의 저장소 고유 지침에 지정한 GitHub App ID의
      기록만 인정합니다. App 지정이 없으면 쓰기 권한 기준만 적용합니다. 편집된 댓글은 마지막
