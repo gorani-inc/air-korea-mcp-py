@@ -116,7 +116,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Update `README.md` when changing runtime behavior, environment variables, or deployment steps.
 - Keep examples aligned with Streamable HTTP at `http://127.0.0.1:8000/mcp` unless the default changes.
 
-<!-- gorani-common:start v59 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
+<!-- gorani-common:start v60 public — 조직 공통 원본의 공개 저장소용 판입니다. 여기만 고치지 말고 원본을 고쳐 함께 반영합니다. -->
 ## 공통 작업 규칙 (gorani-inc)
 
 이 절은 gorani-inc 의 모든 저장소에 같은 내용으로 들어 있습니다. 이 절 밖에 적힌 이 저장소만의 규칙이 있으면, 놓인 위치와 관계없이 그쪽이 우선합니다. 아래 4번의 머지 조건과 6번의 정리 조건은 저장소 규칙이 허용하더라도 함께 지킵니다.
